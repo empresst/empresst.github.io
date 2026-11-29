@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the controller changes the data: drift and explanations across a scheduler switch in O-RAN · Fatema Tamanna</title>
+<meta name="description" content="On the ColO-RAN dataset, a scheduling-policy switch shifts the KPMs an xApp learns from far more than repeated runs do. What happens to a throughput model's accuracy, seeds and explanations?">
+<meta property="og:title" content="When the controller changes the data: drift and explanations across a scheduler switch in O-RAN">
+<meta property="og:description" content="A scheduler switch shifts xApp inputs almost perfectly; a throughput model falls below a naive baseline, and retraining quietly changes what it relies on.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="name" href="../index.html">Fatema Tamanna</a>
+    <ul>
+      <li><a href="../index.html#publications">Publications</a></li>
+      <li><a href="../blog.html">Blog</a></li>
+      <li><a href="../index.html#projects">Projects</a></li>
+      <li><a href="../index.html#contact">Contact</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="page-head">
+    <a class="back" href="../blog.html">All posts</a>
+    <div class="kicker">Note · November 2026</div>
+    <h1>When the controller changes the data: drift and explanations across a scheduler switch in O-RAN</h1>
+    <div class="authors"><b>Fatema Ferdous Tamanna</b></div>
+    <div class="tags"><span>O-RAN</span><span>xApps</span><span>Distribution shift</span><span>Explainability</span><span>ColO-RAN</span></div>
+    <div class="small-links"><a href="https://github.com/empresst/network-update-audit/tree/main/oran">Code and results</a></div>
+  </div>
+
+  <div class="article">
+
+<section>
+  <p class="lead">In a learning-based radio access network, models keep running while the network's configuration changes. Some of those changes are made by the controller itself: it switches the scheduling policy or reallocates resources between slices. From the point of view of an xApp, that is drift its own system caused.</p>
+  <p>I used the public ColO-RAN dataset to measure how large that drift is next to ordinary run-to-run variation, and what it does to a model's accuracy, its seed-to-seed consistency and its explanations.</p>
+</section>
+
+<section>
+  <h2>The data</h2>
+  <p>ColO-RAN [1] was collected on the Colosseum O-RAN testbed: 7 base stations, 42 users and three slices (eMBB, MTC and URLLC). It records per-user downlink and uplink KPMs every 250 ms under three scheduling policies (round-robin, waterfilling and proportional fair) and 28 slice allocations, each repeated in several runs. I averaged the traces to one-second steps, giving 8.7 million rows from 440 runs. Configuration columns are kept as metadata and never used as model inputs.</p>
+  <p>One finding came before any modelling. Thirty runs, all under waterfilling, stop after 177–238 seconds instead of the usual ~530. I excluded them from the main analysis and measured their effect separately.</p>
+</section>
+
+<section>
+  <h2>How large is the drift?</h2>
+  <p>I used a classifier two-sample test on the 12 KPMs, with cross-validation folds grouped by user so the shift has to generalize to unseen users. AUROC 0.5 means the two runs are indistinguishable.</p>
+  <div style="overflow-x:auto"><table class="plain">
+    <tr><th>Comparison (same users, same radio scenario)</th><th>AUROC, mean</th><th>Range</th></tr>
+    <tr><td>Two runs of the same configuration</td><td><b>0.52</b></td><td>0.36–0.62</td></tr>
+    <tr><td>Slice-allocation change, same policy</td><td>0.78</td><td>0.52–0.92</td></tr>
+    <tr><td>Policy change away from round-robin</td><td><b>0.99</b></td><td>0.980–0.996</td></tr>
+    <tr><td>Waterfilling vs proportional fair</td><td>0.67</td><td>0.63–0.75</td></tr>
+    <tr><td>A cut-short run vs a full run, same configuration</td><td>0.85</td><td>0.83–0.89</td></tr>
+  </table></div>
+  <p>Repeated runs are essentially indistinguishable, so the testbed is a clean baseline. Switching the scheduler away from round-robin shifts the KPMs almost perfectly, with no change in users, traffic or radio conditions. The shift is carried mainly by downlink packet counts, uplink SINR and MCS, and requested PRBs.</p>
+  <p>The cut-short runs are a warning in their own right. They look almost as "drifted" as a policy change, and not because they are shorter: over the same time window, a short run and a full run still separate at 0.84–0.88, while two full runs separate at 0.48–0.57. Something about those runs was different from the start. Before I found them, three of these runs made the run-to-run baseline look unstable. A drift detector alone cannot tell a faulty run from a real change.</p>
+</section>
+
+<section>
+  <h2>What happens to a model</h2>
+  <p>The task is an xApp-style forecast: a user's downlink throughput in the next second, from its last 3 seconds of KPMs and its slice. I trained XGBoost with row and column subsampling, so the random seed matters, with 5 seeds per policy. For each policy and allocation, the first 3 full runs are used for training and the next 2 for testing. A persistence baseline predicts that next-second throughput equals the current second's.</p>
+  <div style="overflow-x:auto"><table class="plain">
+    <tr><th>Setting</th><th>MAE (Mbps)</th><th>Across 5 seeds</th><th>Persistence baseline</th></tr>
+    <tr><td>Trained and tested on round-robin</td><td>0.041</td><td>0.0407–0.0408</td><td>0.051</td></tr>
+    <tr><td>Round-robin model after a switch to proportional fair</td><td><b>0.105</b></td><td><b>0.094–0.129</b></td><td>0.056</td></tr>
+    <tr><td>Round-robin model after a switch to waterfilling</td><td>0.104</td><td>0.093–0.129</td><td>0.056</td></tr>
+    <tr><td>Retrained on proportional fair</td><td>0.046</td><td>0.0454–0.0456</td><td>0.056</td></tr>
+  </table></div>
+  <p>Throughput is highly autocorrelated, so persistence alone reaches R² 0.985 and the model improves on it by about 20%. After the switch, the model that is not retrained has 2.3–3.2 times its original error, about twice that of persistence. It would be better to use no model at all.</p>
+  <p><b>The seeds stop agreeing.</b> Before the switch, the five seeds are within 0.3% of each other. After it, the worst seed's error is 37–39% higher than the best seed's, and nothing in the validation on round-robin hints at which seed will hold up.</p>
+</section>
+
+<section>
+  <h2>What retraining changes in the explanations</h2>
+  <p>I compared TreeSHAP global importances [2] for every model on the same 20,000 reference rows. The overall ranking is stable: current throughput dominates every model, and seed-to-seed Spearman correlations are 0.96 for round-robin models and 0.99 for proportional-fair models.</p>
+  <p>A high rank correlation can still hide a targeted change. After retraining on the new policy, the model relies 73–94% less on the user's requested PRBs (current and previous second), and the per-seed ranges before and after retraining do not overlap. Accuracy is restored, so a check on accuracy alone would call the update a success, while the model now uses the network's state in a different way.</p>
+</section>
+
+<section>
+  <h2>Limits</h2>
+  <ul>
+    <li>One Colosseum scenario (static users, medium distance), offline data and one forecasting task. Deployed xApps often use reinforcement learning, and the same protocol would need to be repeated for those.</li>
+    <li>A controller knows when it changes its own policy, so one answer is to retrain per configuration. The seed and explanation results are about what retraining does not show.</li>
+    <li>Throughput one second ahead is an easy task, which is why the persistence baseline matters.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Takeaways</h2>
+  <ol>
+    <li>In a network whose controller acts on it, the largest shifts in an xApp's inputs can come from the controller's own decisions. A drift monitor should know about configuration changes and separate them from changes in demand or channel conditions.</li>
+    <li>Faulty runs can look as drifted as real configuration changes, so auditing the data comes before interpreting drift.</li>
+    <li>After a configuration change, check per-seed behaviour and per-feature explanations, not only mean accuracy and one agreement score. Models that agree before a change can disagree after it [3].</li>
+  </ol>
+  <p>This is the network counterpart of <a href="cicids-tool-fix.html">the CICIDS2017 note</a>: there the recording changed, here the system's configuration did. Code and results are at <a href="https://github.com/empresst/network-update-audit/tree/main/oran">github.com/empresst/network-update-audit</a>.</p>
+</section>
+
+<section>
+  <h2>References</h2>
+  <ol class="note">
+    <li>M. Polese, L. Bonati, S. D'Oro, S. Basagni and T. Melodia. ColO-RAN: developing machine learning-based xApps for Open RAN closed-loop control on programmable experimental platforms. IEEE Transactions on Mobile Computing, 2022.</li>
+    <li>S. M. Lundberg et al. From local explanations to global understanding with explainable AI for trees. Nature Machine Intelligence, 2020.</li>
+    <li>A. D'Amour et al. Underspecification presents challenges for credibility in modern machine learning. JMLR, 2022.</li>
+  </ol>
+  <p class="note">ColO-RAN is released by its authors under GPL-3.0 at github.com/wineslab/colosseum-oran-coloran-dataset.</p>
+</section>
+  </div>
+
+  <section>
+    <h2>More posts</h2>
+    <div class="next-work"><a href="cicids-tool-fix.html"><small>Note</small>Same traffic, different recording</a><a href="drift-or-recording.html"><small>Note</small>Your drift detector says the data changed. Did it?</a><a href="audit-before-you-update.html"><small>Preprint</small>Audit Before You Update</a></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 Fatema Tamanna · <a href="mailto:fatimatamannaah@gmail.com">fatimatamannaah@gmail.com</a></div>
+</footer>
+
+</body>
+</html>

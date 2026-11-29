@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Same traffic, different recording: what a flow-extractor fix does to an intrusion detector · Fatema Tamanna</title>
+<meta name="description" content="CICIDS2017 was regenerated from the same packet captures with a corrected flow-extraction tool. What does that do to a drift test, and to a detector that is not retrained?">
+<meta property="og:title" content="Same traffic, different recording: what a flow-extractor fix does to an intrusion detector">
+<meta property="og:description" content="A drift test separates the two versions of CICIDS2017 almost perfectly, and a detector that is not retrained loses a quarter of its recall while its AUROC barely moves.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="name" href="../index.html">Fatema Tamanna</a>
+    <ul>
+      <li><a href="../index.html#publications">Publications</a></li>
+      <li><a href="../blog.html">Blog</a></li>
+      <li><a href="../index.html#projects">Projects</a></li>
+      <li><a href="../index.html#contact">Contact</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="page-head">
+    <a class="back" href="../blog.html">All posts</a>
+    <div class="kicker">Note · November 2026</div>
+    <h1>Same traffic, different recording: what a flow-extractor fix does to an intrusion detector</h1>
+    <div class="authors"><b>Fatema Ferdous Tamanna</b></div>
+    <div class="tags"><span>Network security</span><span>Intrusion detection</span><span>Distribution shift</span><span>CICIDS2017</span></div>
+    <div class="small-links"><a href="https://github.com/empresst/network-update-audit">Code and results</a></div>
+  </div>
+
+  <div class="article">
+
+<section>
+  <p class="lead">An intrusion detector does not see packets. It sees flow records produced by an extraction tool. If that tool is updated, the detector's inputs change even though the traffic does not. CICIDS2017 gives a rare chance to measure this, because the same packet captures exist in two versions: one produced by the original tool, and one regenerated with a corrected tool.</p>
+  <p>I used the two versions to ask two questions. Does a label-free drift test notice the tool fix, and how large is that shift next to real day-to-day change? And what happens to a detector that keeps running after the fix without being retrained?</p>
+</section>
+
+<section>
+  <h2>The setup</h2>
+  <p>CICIDS2017 [1] is one of the most widely used intrusion-detection benchmarks. Its flow features came from CICFlowMeter, which was later found to construct flows and compute several features incorrectly. Engelen et al. [2, 3] fixed the tool and regenerated the dataset from the original captures. The corrected tool splits traffic into flows differently, so it produces 26% fewer flows (2,099,976 against 2,830,743).</p>
+  <p>I aligned the two releases on 77 shared features and harmonized the labels into attack families. The corrected release marks some flows as "Attempted" attacks that never delivered a payload; following its authors, I count these as benign.</p>
+</section>
+
+<section>
+  <h2>Is the tool fix a shift? Almost a perfect one</h2>
+  <p>A classifier two-sample test [4] trains a classifier to tell two samples apart. An out-of-fold AUROC of 0.5 means the samples are indistinguishable; 1.0 means perfectly separable. I compared benign flows from the same day across the two releases (the tool change), and consecutive days within one release (real change in the traffic).</p>
+  <div style="overflow-x:auto"><table class="plain">
+    <tr><th>Comparison (benign flows)</th><th>All 77 features</th><th>50 features with unchanged definitions</th><th>31 features without packet lengths</th></tr>
+    <tr><td>Tool change: same day, original vs corrected</td><td><b>1.000</b></td><td><b>0.9998–0.9999</b></td><td>0.86–0.89</td></tr>
+    <tr><td>Real change: consecutive days, original tool</td><td>0.68–0.87</td><td>0.67–0.84</td><td>0.65–0.79</td></tr>
+    <tr><td>Real change: consecutive days, corrected tool</td><td>0.63–0.70</td><td>0.62–0.69</td><td>0.60–0.66</td></tr>
+  </table></div>
+  <p>With all features, one redefined counter separates the versions almost by itself, which is not surprising. The interesting column is the second one. Even after dropping every feature whose definition changed, the two recordings of the same traffic remain almost perfectly separable, far more than any two days of real traffic.</p>
+  <p>The third column shows where that comes from. Removing the 19 packet-length and payload-size features brings the tool change down to 0.86–0.89. That is still above every day-to-day comparison on the same features, so how the fixed tool builds flows matters too, but the near-perfect separation is carried by packet lengths.</p>
+</section>
+
+<section>
+  <h2>Six bytes of padding</h2>
+  <p>The packet-length difference has a simple cause. A TCP packet with no options and no data has 54 bytes of headers (Ethernet 14, IP 20, TCP 20). Ethernet pads every frame to a 60-byte minimum, which leaves exactly 6 bytes of padding. The original tool appears to count those bytes as payload.</p>
+  <p>The flow data show the signature. On Monday and Friday, 95.6% of the 263,555 original flows whose smallest backward packet carries 1–20 bytes carry exactly 6. In the corrected release, such small values almost disappear (416 flows), and none equal 6. The same artifact was noticed informally in a 2020 issue on the CICFlowMeter repository, where a re-extracted flow showed 0 bytes instead of 6, but I have not found it measured anywhere.</p>
+</section>
+
+<section>
+  <h2>A detector that is not retrained</h2>
+  <p>I trained an XGBoost detector on 70% of the original flows and tested it three ways: on the other 30% (as deployed), on the corrected release of the same traffic (tool fixed, model not retrained), and against a detector retrained on corrected data.</p>
+  <div style="overflow-x:auto"><table class="plain">
+    <tr><th>Setting</th><th>Attack recall</th><th>False positive rate</th><th>AUROC</th></tr>
+    <tr><td>Deployed: original tool</td><td>99.86%</td><td>0.07%</td><td>1.000</td></tr>
+    <tr><td>Tool fixed, not retrained (attack families it was trained on)</td><td><b>75.5%</b></td><td>0.46%</td><td><b>0.997</b></td></tr>
+    <tr><td>Tool fixed, not retrained (all corrected attacks)</td><td>67.8%</td><td>0.46%</td><td>0.991</td></tr>
+    <tr><td>Retrained on corrected data</td><td>99.99%</td><td>0.00%</td><td>1.000</td></tr>
+  </table></div>
+  <p class="note">Means over 3 seeds. Random 70/30 splits are known to give high absolute scores on CICIDS2017 [5], so the number to read is the change between rows.</p>
+  <p><b>AUROC hides the failure.</b> The detector still ranks attacks above benign flows almost perfectly, but at the threshold it was deployed with, it misses a quarter of the attacks. A monitoring dashboard that tracks AUROC would show nothing wrong.</p>
+  <p><b>The loss is almost all port scans.</b> They were detected 100% of the time before the fix and 2.1% after. Port-scan labels barely differ between releases (158,930 against 159,066 flows), and port scans are a quarter of the attacks; had they still been detected, recall would be 99.8%. A port scan is a probe and a reply, and the original tool recorded a median of 6 bytes in that reply where the fixed tool records 0. Setting nine payload-length features of the corrected port-scan flows back to the original tool's values recovers detection from 2.4% to 51%, so the padding explains about half of the collapse.</p>
+  <p><b>The extra false positives are a labelling effect.</b> Of 5,853 false positives, 5,813 are flows the corrected release labels "Attempted". On truly benign flows the false positive rate is 0.003%.</p>
+</section>
+
+<section>
+  <h2>Limits</h2>
+  <ul>
+    <li>This is one dataset and one pair of tool versions. The fix also changes how traffic is split into flows, so the drift test mixes flow construction with feature computation; a test on matched flows would separate them.</li>
+    <li>The labels differ between releases too. Recall is reported on the attack families the deployed detector was trained on, and the loss is concentrated in a family whose labels did not change.</li>
+    <li>The day-to-day comparisons are a small reference for natural change, not a drift benchmark.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Takeaway</h2>
+  <p>A fix to the measuring tool, with no change in the traffic, produced a larger shift than any real day-to-day change and silently broke a near-perfect detector, in a way its AUROC did not show. Before deciding whether to retrain, trust or roll back a model after a drift alarm, it is worth asking whether the world changed or only the way it was recorded. I wrote about the same question in ICU data in <a href="drift-or-recording.html">an earlier note</a>.</p>
+  <p>Code, results and a README that maps every number to a script are at <a href="https://github.com/empresst/network-update-audit">github.com/empresst/network-update-audit</a>.</p>
+</section>
+
+<section>
+  <h2>References</h2>
+  <ol class="note">
+    <li>I. Sharafaldin, A. Habibi Lashkari and A. A. Ghorbani. Toward generating a new intrusion detection dataset and intrusion traffic characterization. ICISSP, 2018.</li>
+    <li>G. Engelen, V. Rimmer and W. Joosen. Troubleshooting an intrusion detection dataset: the CICIDS2017 case study. IEEE Security and Privacy Workshops, 2021.</li>
+    <li>L. Liu, G. Engelen, T. Lynar, D. Essam and W. Joosen. Error prevalence in NIDS datasets: a case study on CIC-IDS-2017 and CSE-CIC-IDS-2018. IEEE CNS, 2022.</li>
+    <li>D. Lopez-Paz and M. Oquab. Revisiting classifier two-sample tests. ICLR, 2017.</li>
+    <li>D. Arp et al. Dos and don'ts of machine learning in computer security. USENIX Security, 2022.</li>
+  </ol>
+</section>
+  </div>
+
+  <section>
+    <h2>More posts</h2>
+    <div class="next-work"><a href="oran-policy-drift.html"><small>Note</small>When the controller changes the data</a><a href="drift-or-recording.html"><small>Note</small>Your drift detector says the data changed. Did it?</a><a href="audit-before-you-update.html"><small>Preprint</small>Audit Before You Update</a></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 Fatema Tamanna · <a href="mailto:fatimatamannaah@gmail.com">fatimatamannaah@gmail.com</a></div>
+</footer>
+
+</body>
+</html>

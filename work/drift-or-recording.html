@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Your drift detector says the data changed. Did it? · Fatema Tamanna</title>
+<meta name="description" content="A short guide to drift detection for time-series and sequential data, and the question most detectors cannot answer: did the world change, or did the recording?">
+<meta property="og:title" content="Your drift detector says the data changed. Did it?">
+<meta property="og:description" content="A short guide to drift detection for time-series and sequential data, and the question most detectors cannot answer: did the world change, or did the recording?">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="name" href="../index.html">Fatema Tamanna</a>
+    <ul>
+      <li><a href="../index.html#publications">Publications</a></li>
+      <li><a href="../blog.html">Blog</a></li>
+      <li><a href="../index.html#demos">Live demos</a></li>
+      <li><a href="../index.html#projects">Projects</a></li>
+      <li><a href="../index.html#contact">Contact</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="page-head">
+    <a class="back" href="../blog.html">All posts</a>
+    <div class="kicker">Note · November 2026</div>
+    <h1>Your drift detector says the data changed. Did it?</h1>
+    <div class="authors"><b>Fatema Ferdous Tamanna</b></div>
+    <div class="tags"><span>Time series</span><span>Distribution shift</span><span>Drift detection</span><span>Data quality</span><span>MIMIC-IV</span></div>
+  </div>
+
+  <div class="article">
+
+<section>
+  <p class="lead">Models that learn from data arriving over time, such as sensor streams, hospital records or surveillance counts, slowly go out of date. Drift detectors are meant to warn us when that happens. In my own work I learned that a detector can be working perfectly and still mislead you, because it cannot tell a change in the world from a change in how the world was recorded.</p>
+  <p>This note gives a short map of drift detection for time-series and sequential data, a trap that is specific to this kind of data, and a case study from my ICU work where the alarm turned out to be mostly a recording artifact.</p>
+</section>
+
+<section>
+  <h2>Three kinds of drift</h2>
+  <ul>
+    <li><b>Data drift</b> (covariate shift): the inputs change. Patients arrive sicker, or a sensor reads higher.</li>
+    <li><b>Concept drift</b>: the link between inputs and outcome changes. The same vital signs now mean something different, perhaps because treatment improved.</li>
+    <li><b>Label drift</b>: the outcome itself becomes more or less common.</li>
+  </ul>
+  <p>Time series make all three harder to see. Trends and seasonality look like drift but are expected. Change can be sudden, such as a new device, or gradual, such as slowly changing practice. And the data come in order, so the most recent window is always small.</p>
+</section>
+
+<section>
+  <h2>Three families of detectors</h2>
+  <div style="overflow-x:auto"><table class="plain">
+    <tr><th>Family</th><th>Examples</th><th>Needs labels?</th><th>Main weakness</th></tr>
+    <tr><td>Per-feature tests</td><td>PSI, Kolmogorov–Smirnov, chi-squared</td><td>No</td><td>Look at one feature at a time; thresholds are rules of thumb; with large samples they flag tiny, harmless shifts</td></tr>
+    <tr><td>Multivariate tests</td><td>Classifier two-sample test (C2ST) [1], shift tests on model outputs [2]</td><td>No</td><td>Say <i>that</i> the data changed, not whether the change matters for the model</td></tr>
+    <tr><td>Performance-based</td><td>DDM, ADWIN, Page–Hinkley on the error stream [3]; accuracy against a baseline</td><td>Yes</td><td>Labels often arrive late, so the warning comes after the damage; small windows are noisy</td></tr>
+  </table></div>
+  <p>A C2ST trains a classifier to tell recent data from reference data. If it cannot do better than chance (AUROC near 0.5), the two look alike; the higher the AUROC, the larger the shift. Because the classifier sees all features at once, it can catch changes in how features relate to each other that per-feature tests miss.</p>
+  <p>The families answer different questions, so none replaces the others. Data can drift without any visible drop in accuracy [4], and accuracy can drop for reasons a data test does not see.</p>
+</section>
+
+<section>
+  <h2>A trap specific to time series</h2>
+  <p>Most of these tests assume that samples are independent. Time-series points are not: neighbouring hours from the same sensor, or repeated stays of the same patient, are correlated. Treating them as independent makes a test far too confident, and it raises false alarms.</p>
+  <p>The fix is to resample whole units rather than single points: blocks of time, or whole patients. In my own detector, cross-validation folds are grouped by patient and the confidence interval comes from a patient-level bootstrap, and I check the false-alarm rate on two halves of the training data where no shift should exist.</p>
+</section>
+
+<section>
+  <h2>The question none of them answers</h2>
+  <p>Every detector above can tell you that the data changed. None can tell you <i>why</i>. In practice, a large share of apparent drift comes from the recording process: a hospital changes its coding, a device is replaced, an app samples less often, or a testing policy changes. To a detector, these look exactly like a real change, and a model retrained on them will learn the artifact.</p>
+</section>
+
+<section>
+  <h2>Case study: an alarm caused by missing records</h2>
+  <p>In my work on ICU prediction with MIMIC-IV (2008–2022), an earlier version of my drift gate, built on per-feature PSI scores and an accuracy check, fired at only one point: the 2020–2022 era, at about 24 times its baseline score. The features driving it were treatment features, such as total crystalloid volume and insulin infusions.</p>
+  <p>Those features come from the table that records infusions. When I split each era into stays that have infusion records and stays that have none, the picture changed:</p>
+  <div style="overflow-x:auto"><table class="plain">
+    <tr><th>Era</th><th>Stays with no infusion records</th><th>Insulin infusion, all stays</th><th>Insulin infusion, stays with records</th><th>Crystalloid (mL), all stays</th><th>Crystalloid (mL), stays with records</th></tr>
+    <tr><td>2008–2013</td><td>0.1%</td><td>15.4%</td><td>15.4%</td><td>900</td><td>901</td></tr>
+    <tr><td>2014–2016</td><td>0.1%</td><td>14.2%</td><td>14.2%</td><td>778</td><td>778</td></tr>
+    <tr><td>2017–2019</td><td>0.5%</td><td>14.1%</td><td>14.2%</td><td>664</td><td>667</td></tr>
+    <tr><td><b>2020–2022</b></td><td><b>53.9%</b></td><td><b>6.2%</b></td><td>13.5%</td><td><b>263</b></td><td>569</td></tr>
+  </table></div>
+  <p class="note">Aggregate figures from about 80,000 ICU stays in my cohort. Stays with no infusion records have zero crystalloid and no insulin infusion by construction, because both features are built from that table.</p>
+  <p>More than half of the 2020–2022 stays had no infusion records at all. Among stays that did, insulin use barely moved, so its apparent fall from about 15% to 6% was almost entirely an artifact. Crystalloid volume was declining steadily in every era, which is plausibly a real change in practice, but about half of its 2020–2022 drop came from the missing records. The detector had done its job. The alarm was real; its cause was not clinical.</p>
+  <p>This does not mean nothing changed. After removing stays without records, a label-free C2ST still separated each later era from the training data, physiology included. Real drift and recording drift were both present, and the first detector could not tell them apart.</p>
+</section>
+
+<section>
+  <h2>A practical checklist</h2>
+  <ol>
+    <li><b>Check the recording first.</b> Track, per period, how many records are missing from each source table, and whether codes or definitions changed. This is cheap and catches the largest artifacts.</li>
+    <li><b>Run a multivariate test</b> such as a C2ST, on all features and on groups of features, so you know <i>which</i> part of the data moved.</li>
+    <li><b>Check whether the change reaches the model</b> by testing for a shift in its predicted probabilities. Not every data change matters.</li>
+    <li><b>Confirm with accuracy</b> once labels arrive, using a confidence interval rather than a fixed cut-off.</li>
+    <li><b>Fix thresholds in advance</b>, calibrated on data where no shift should exist, and respect the time-series dependence when resampling.</li>
+  </ol>
+</section>
+
+<section>
+  <h2>What is still open</h2>
+  <p>Methods exist that attribute a model's performance change to shifts in specific parts of the data-generating process [5], but they assume a causal graph and labelled data from both periods. Telling a real change from a recording change, without labels and in time to act before a model is updated, is still largely an open problem. It matters wherever models learn from streams of data: in hospitals, in wearable and smartphone studies, and in public-health surveillance, where a change in testing or reporting can look just like a change in the disease itself.</p>
+  <p>The audit, drift tests and update experiments behind the case study are described in my preprint <a href="https://arxiv.org/abs/2607.19020">Audit Before You Update</a> (<a href="audit-before-you-update.html">project page</a>), with code at <a href="https://github.com/empresst/DataAudit">github.com/empresst/DataAudit</a>.</p>
+</section>
+
+<section>
+  <h2>References</h2>
+  <ol class="note">
+    <li>D. Lopez-Paz and M. Oquab. Revisiting classifier two-sample tests. ICLR, 2017.</li>
+    <li>S. Rabanser, S. Günnemann and Z. C. Lipton. Failing loudly: an empirical study of methods for detecting dataset shift. NeurIPS, 2019.</li>
+    <li>J. Gama, I. Žliobaitė, A. Bifet, M. Pechenizkiy and A. Bouchachia. A survey on concept drift adaptation. ACM Computing Surveys, 2014.</li>
+    <li>A. Kore et al. Empirical data drift detection experiments on real-world medical imaging data. Nature Communications, 2024.</li>
+    <li>H. Zhang, H. Singh, M. Ghassemi and S. Joshi. "Why did the model fail?": attributing model performance changes to distribution shifts. ICML, 2023.</li>
+  </ol>
+  <p class="note">MIMIC-IV requires credentialed PhysioNet access. Following its data use agreement, this note reports only aggregate figures.</p>
+</section>
+  </div>
+
+  <section>
+    <h2>More work</h2>
+    <div class="next-work"><a href="audit-before-you-update.html"><small>Preprint</small>Audit Before You Update</a><a href="bounded-update.html"><small>Under review</small>Beyond the Update Boundary</a><a href="kotha-ai.html"><small>Live demo</small>Kotha AI</a></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 Fatema Tamanna · <a href="mailto:fatimatamannaah@gmail.com">fatimatamannaah@gmail.com</a></div>
+</footer>
+
+</body>
+</html>

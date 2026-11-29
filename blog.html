@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blog · Fatema Tamanna</title>
+<meta name="description" content="Notes on drift, recording artifacts and model updates in clinical and network data.">
+<meta property="og:title" content="Blog · Fatema Tamanna">
+<meta property="og:description" content="Notes on drift, recording artifacts and model updates in clinical and network data.">
+<link rel="icon" href="favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="name" href="index.html">Fatema Tamanna</a>
+    <ul>
+      <li><a href="index.html#research">Research</a></li>
+      <li><a href="index.html#publications">Publications</a></li>
+      <li><a href="blog.html">Blog</a></li>
+      <li><a href="index.html#projects">Projects</a></li>
+      <li><a href="index.html#contact">Contact</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="page-head">
+    <a class="back" href="index.html">Home</a>
+    <div class="kicker">Blog</div>
+    <h1>Notes on drift, recording and model updates</h1>
+    <p class="lead">Short write-ups of what I find when I check the data behind a model before trusting an update: in ICU records, intrusion-detection benchmarks and O-RAN testbeds.</p>
+  </div>
+
+  <section>
+    <div class="cards">
+      <div class="card">
+        <h3><a class="stretch" href="work/cicids-tool-fix.html">Same traffic, different recording: what a flow-extractor fix does to an intrusion detector</a></h3>
+        <p>CICIDS2017 was regenerated from the same packet captures with a corrected tool. A drift test separates the two versions almost perfectly, and a detector that is not retrained loses a quarter of its recall while its AUROC barely moves.</p>
+        <div class="tags"><span>Network security</span><span>Distribution shift</span><span>CICIDS2017</span></div>
+        <div class="small-links"><span class="note" style="margin:0">November 2026</span><a class="more" href="work/cicids-tool-fix.html">Read</a><a href="https://github.com/empresst/network-update-audit">Code</a></div>
+      </div>
+      <div class="card">
+        <h3><a class="stretch" href="work/oran-policy-drift.html">When the controller changes the data: drift and explanations across a scheduler switch in O-RAN</a></h3>
+        <p>On the ColO-RAN dataset, switching away from round-robin scheduling shifts the KPMs an xApp learns from far more than repeated runs do. A throughput model falls below a naive baseline, and retraining quietly changes what it relies on.</p>
+        <div class="tags"><span>O-RAN</span><span>Drift</span><span>Explanations</span><span>ColO-RAN</span></div>
+        <div class="small-links"><span class="note" style="margin:0">November 2026</span><a class="more" href="work/oran-policy-drift.html">Read</a><a href="https://github.com/empresst/network-update-audit/tree/main/oran">Code</a></div>
+      </div>
+      <div class="card">
+        <h3><a class="stretch" href="work/drift-or-recording.html">Your drift detector says the data changed. Did it?</a></h3>
+        <p>A short guide to drift detection for time-series data, and the question most detectors cannot answer: did the world change, or did the recording? With a case study from ICU data.</p>
+        <div class="tags"><span>Time series</span><span>Drift detection</span><span>MIMIC-IV</span></div>
+        <div class="small-links"><span class="note" style="margin:0">November 2026</span><a class="more" href="work/drift-or-recording.html">Read</a></div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 Fatema Tamanna</div>
+</footer>
+
+</body>
+</html>
