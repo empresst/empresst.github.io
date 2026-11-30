@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Blog · Fatema Tamanna</title>
-<meta name="description" content="Notes on drift, recording artifacts and model updates in clinical and network data.">
+<meta name="description" content="Notes on drift, recording artifacts and model updates in clinical, network and airline data.">
 <meta property="og:title" content="Blog · Fatema Tamanna">
 <meta property="og:description" content="Notes on drift, recording artifacts and model updates in clinical and network data.">
 <link rel="icon" href="favicon.ico">
@@ -33,11 +33,17 @@
     <a class="back" href="index.html">Home</a>
     <div class="kicker">Blog</div>
     <h1>Notes on drift, recording and model updates</h1>
-    <p class="lead">Short write-ups of what I find when I check the data behind a model before trusting an update: in ICU records, intrusion-detection benchmarks and O-RAN testbeds.</p>
+    <p class="lead">Short write-ups of what I find when I check the data behind a model before trusting an update: in ICU records, intrusion-detection benchmarks, O-RAN testbeds and airline demand.</p>
   </div>
 
   <section>
     <div class="cards">
+      <div class="card">
+        <h3><a class="stretch" href="work/airline-shock-forecasting.html">After the shock: what airline demand models keep learning from COVID, and how their explanations show it</a></h3>
+        <p>On the 50 busiest US air routes, a forecasting model retrained on all history kept missing every March for years after 2020. Down-weighting the shock fixes it on all 50 routes, and the model's explanations shift a month before its errors do.</p>
+        <div class="tags"><span>Time series</span><span>Forecasting</span><span>Explanations</span><span>Aviation</span></div>
+        <div class="small-links"><span class="note" style="margin:0">November 2026</span><a class="more" href="work/airline-shock-forecasting.html">Read</a><a href="https://airline-demand-forecast.vercel.app">Live demo</a><a href="https://github.com/empresst/airline-demand-forecasting">Code</a></div>
+      </div>
       <div class="card">
         <h3><a class="stretch" href="work/cicids-tool-fix.html">Same traffic, different recording: what a flow-extractor fix does to an intrusion detector</a></h3>
         <p>CICIDS2017 was regenerated from the same packet captures with a corrected tool. A drift test separates the two versions almost perfectly, and a detector that is not retrained loses a quarter of its recall while its AUROC barely moves.</p>

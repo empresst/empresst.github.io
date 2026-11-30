@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>After the shock: what airline demand models keep learning from COVID, and how their explanations show it · Fatema Tamanna</title>
+<meta name="description" content="On 50 US air routes, a forecasting model retrained on all history stayed worse for years after COVID. Down-weighting the shock fixes it, and the model's explanations shift a month before its errors do.">
+<meta property="og:title" content="After the shock: what airline demand models keep learning from COVID, and how their explanations show it">
+<meta property="og:description" content="A demand model retrained on everything keeps repeating the 2020 crash every March. Forgetting the shock fixes it on all 50 routes, and explanation checks catch the problem early.">
+<link rel="icon" href="../favicon.ico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <a class="name" href="../index.html">Fatema Tamanna</a>
+    <ul>
+      <li><a href="../index.html#publications">Publications</a></li>
+      <li><a href="../blog.html">Blog</a></li>
+      <li><a href="../index.html#projects">Projects</a></li>
+      <li><a href="../index.html#contact">Contact</a></li>
+    </ul>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="page-head">
+    <a class="back" href="../blog.html">All posts</a>
+    <div class="kicker">Note · November 2026</div>
+    <h1>After the shock: what airline demand models keep learning from COVID, and how their explanations show it</h1>
+    <div class="authors"><b>Fatema Ferdous Tamanna</b></div>
+    <div class="tags"><span>Time series</span><span>Forecasting</span><span>Distribution shift</span><span>Explainability</span><span>Aviation</span></div>
+    <div class="small-links"><a href="https://airline-demand-forecast.vercel.app">Live demo</a><a href="https://github.com/empresst/airline-demand-forecasting">Code and results</a><a href="https://airline-demand-forecast.vercel.app/docs">API</a></div>
+  </div>
+
+  <div class="article">
+
+<section>
+  <p class="lead">Airlines plan aircraft, crews and fuel months ahead from demand forecasts. In 2020 demand on US routes fell by about 95% in a month and took two years to come back. Most forecasting models are retrained on all available history, so that crash stays in their training data. What does it do to forecasts years later?</p>
+  <p>I built a forecasting system for the 50 busiest US domestic routes to find out, and checked not only how accurate it is but whether its explanations can be trusted.</p>
+</section>
+
+<section>
+  <h2>Input and output</h2>
+  <figure class="figure"><img src="../images/airline/pipeline.svg" alt="Input: monthly passengers on 50 routes. Model: features, drift monitor and shock-aware LightGBM. Output: 3-month forecast with range, drivers and trust checks." loading="lazy"><figcaption>The input is monthly passengers per route. The output is a forecast for each of the next 3 months, with an 80% range, the drivers behind it, and checks on whether that explanation holds up.</figcaption></figure>
+  <p>The data is the US Bureau of Transportation Statistics T-100 Domestic Market table: monthly passengers by origin and destination, January 2015 to August 2026. I kept the 50 busiest routes, ranked on 2015–2016 traffic only, so the choice of routes does not use future information.</p>
+  <figure class="figure"><img src="../images/airline/forecast-example.svg" alt="New York JFK to Los Angeles monthly passengers since 2019, past forecasts and the next 3 months with a range" loading="lazy"><figcaption>One route. Black: actual passengers. Dashed: what the model forecast one month ahead at each point in the past. Right: the forecast for September to November 2026 with its 80% range.</figcaption></figure>
+</section>
+
+<section>
+  <h2>What I compared</h2>
+  <p>At every month from mid-2017, each model was trained only on data available at that time and asked to forecast 1, 2 and 3 months ahead: 110 forecast dates × 50 routes × 3 horizons, repeated over 3 random seeds. The main model is a global LightGBM [1] on seasonal, recent-trend and year-on-year features. I trained it under different policies for the shock data:</p>
+  <ul>
+    <li><b>Retrain on everything:</b> every month, all history counts equally. The common default.</li>
+    <li><b>Shock-aware:</b> a monitor watches the monthly forecast error and raises an alarm when the last 3 months are more than twice their usual level. While the alarm is on, recent months get more weight. Once it ends, training rows whose inputs or targets fall in the alarmed months get 5% weight.</li>
+    <li><b>Frozen in December 2019</b> and <b>2020–21 removed by hand</b>: both use hindsight that was not available in 2020, so they are reference points, not real options.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>What happened</h2>
+  <div style="overflow-x:auto"><table class="plain">
+    <tr><th>Model (WAPE %, lower is better)</th><th>Recovery<br>Jul 2021 – Jun 2023</th><th>Stable<br>Jul 2023 – Aug 2026</th></tr>
+    <tr><td>Same month last year</td><td>27.9</td><td>7.4</td></tr>
+    <tr><td>ETS (statistical)</td><td>13.3</td><td>9.6</td></tr>
+    <tr><td>LightGBM, retrained on everything</td><td>15.9</td><td>9.3</td></tr>
+    <tr><td>LightGBM, shock-aware</td><td><b>12.4</b></td><td><b>5.9</b></td></tr>
+    <tr><td>LightGBM, frozen in Dec 2019 (hindsight)</td><td>10.9</td><td>5.6</td></tr>
+    <tr><td>LightGBM, 2020–21 removed by hand (hindsight)</td><td>10.9</td><td>5.4</td></tr>
+  </table></div>
+  <p class="note">Mean of 3 seeds, horizons 1–3 pooled.</p>
+  <p>The model retrained on everything stayed about 3.3 points worse than the shock-aware one for five years after the crash. The difference holds on all 50 routes (route-bootstrap 95% CI −3.6 to −3.0 points; Diebold–Mariano test [2, 3] p = 0.02 one month ahead, p &lt; 0.001 three months ahead), in 20 of 21 settings of the shock-aware method, and across seeds. The one setting where it disappears is the one that turns forgetting off.</p>
+  <figure class="figure"><img src="../images/airline/error-after-shock.svg" alt="Monthly one-month-ahead error from 2021 to 2026 for three models, with spikes every March for the model retrained on everything" loading="lazy"><figcaption>One-month-ahead error after the shock. The model retrained on everything misses every March: the crash began in March 2020, and it keeps applying that year-on-year pattern.</figcaption></figure>
+  <p>The cause is visible: the retrained model's error spikes every March, in 2024, 2025 and 2026. Its year-on-year and seasonal inputs learned from 2020–2021 still point to a collapse each spring. Down-weighting the shock months removes the spikes.</p>
+</section>
+
+<section>
+  <h2>What the explanations show</h2>
+  <p>Every forecast is explained with TreeSHAP [4], grouped into four drivers: seasonality, recent trend, year-on-year growth, and route size. I then checked each explanation in three ways: whether replacing the main driver's inputs with other recent real values moves the forecast more than any other driver (is the explanation faithful to the model?), whether five seeds agree on the main driver, and whether the seasonal driver points the same way as last year's real change.</p>
+  <figure class="figure"><img src="../images/airline/drivers-example.svg" alt="Driver bars for the September 2026 forecast on JFK to Los Angeles: seasonality -8.4%, small effects for the rest, all trust checks passed" loading="lazy"><figcaption>Why one forecast is what it is, with its trust checks.</figcaption></figure>
+  <ul>
+    <li><b>Models trained on the shock also explain themselves less reliably.</b> After 2021 the main driver is confirmed for 62% of forecasts from the model retrained on everything, 74% from the shock-aware model and 80% from the frozen one, with all three tested on the same recent inputs.</li>
+    <li><b>The explanations shift before the errors do.</b> For the model retrained on everything, 3 of the 5 months where its explanations moved furthest from how it explained the same calendar month before 2020 are exactly its 3 worst months, the March spikes. The explanation is available when the forecast is made; the error only a month later.</li>
+    <li><b>Explanations are not perfectly stable.</b> About one forecast in seven gets a different main driver under a different seed. The dashboard flags these instead of hiding them.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Limits</h2>
+  <ul>
+    <li>On this data the shock-aware model ties or loses slightly to freezing the model in 2019 or dropping 2020–21 by hand. Both need hindsight, but COVID was a V-shaped shock: demand returned to its old pattern, which is exactly when ignoring the shock works.</li>
+    <li>My detector raised one false alarm (March 2025) because it watches a model that is itself contaminated by the shock. A standard Page–Hinkley test [5] did better here.</li>
+    <li>During the shock itself every model was poor (about 55–70% error), and adapting faster made it worse.</li>
+    <li>I designed the forgetting step after seeing the first results. The sensitivity analysis shows the main finding does not depend on its settings, and the explanation early-warning result is exploratory.</li>
+    <li>One dataset and one major shock, monthly route totals only, no fares or bookings.</li>
+  </ul>
+</section>
+
+<section>
+  <h2>Takeaways</h2>
+  <ol>
+    <li>After a shock, keep monitoring after the errors come down: a model retrained on everything can keep repeating the shock for years, on specific calendar months.</li>
+    <li>Adapting to a shock has two parts, reacting and forgetting, and the second one is easy to miss.</li>
+    <li>Check explanations, not only accuracy: their faithfulness drops when the training data is contaminated, and a shift in how a model explains a forecast can show a problem before the error does.</li>
+  </ol>
+  <p>The next question is whether forgetting beats freezing when a shock leads to a new normal instead of a return to the old one, which needs synthetic shocks with known timing. This is the time-series counterpart of <a href="oran-policy-drift.html">the O-RAN note</a>: there the controller changed the data, here the world did.</p>
+</section>
+
+<section>
+  <h2>References</h2>
+  <ol class="note">
+    <li>G. Ke et al. LightGBM: a highly efficient gradient boosting decision tree. NeurIPS, 2017.</li>
+    <li>F. X. Diebold and R. S. Mariano. Comparing predictive accuracy. Journal of Business &amp; Economic Statistics, 1995.</li>
+    <li>D. Harvey, S. Leybourne and P. Newbold. Testing the equality of prediction mean squared errors. International Journal of Forecasting, 1997.</li>
+    <li>S. M. Lundberg et al. From local explanations to global understanding with explainable AI for trees. Nature Machine Intelligence, 2020.</li>
+    <li>E. S. Page. Continuous inspection schemes. Biometrika, 1954.</li>
+  </ol>
+  <p class="note">Data: US Bureau of Transportation Statistics, Air Carrier Statistics (Form 41 Traffic), T-100 Domestic Market (U.S. carriers), public.</p>
+</section>
+  </div>
+
+  <section>
+    <h2>More posts</h2>
+    <div class="next-work"><a href="oran-policy-drift.html"><small>Note</small>When the controller changes the data</a><a href="drift-or-recording.html"><small>Note</small>Your drift detector says the data changed. Did it?</a><a href="cicids-tool-fix.html"><small>Note</small>Same traffic, different recording</a></div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">© 2026 Fatema Tamanna · <a href="mailto:fatimatamannaah@gmail.com">fatimatamannaah@gmail.com</a></div>
+</footer>
+
+</body>
+</html>

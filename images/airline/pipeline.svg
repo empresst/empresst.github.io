@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" font-family="Inter, system-ui, sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">From monthly passengers to an explained forecast</title>
+  <desc id="d">Input: monthly passengers on 50 US routes from 2015 to 2026. Model: features, a drift monitor and a shock-aware LightGBM. Output: next 3 months with an 80% range, the drivers and trust checks.</desc>
+  <rect width="960" height="300" rx="14" fill="#fcfcfb"/>
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a8984"/></marker>
+  </defs>
+  <text x="30" y="40" font-size="13" font-weight="600" fill="#52514e" letter-spacing=".06em">INPUT</text>
+  <text x="352" y="40" font-size="13" font-weight="600" fill="#52514e" letter-spacing=".06em">MODEL</text>
+  <text x="674" y="40" font-size="13" font-weight="600" fill="#52514e" letter-spacing=".06em">OUTPUT</text>
+
+  <rect x="30" y="56" width="256" height="214" rx="10" fill="#ffffff" stroke="#e6e5e1"/>
+  <text x="48" y="86" font-size="15" font-weight="600" fill="#0b0b0b">Monthly passengers</text>
+  <text x="48" y="108" font-size="12.5" fill="#52514e">50 busiest US routes</text>
+  <text x="48" y="126" font-size="12.5" fill="#52514e">Jan 2015 – Aug 2026</text>
+  <text x="48" y="144" font-size="12.5" fill="#52514e">US BTS T-100 (public)</text>
+  <polyline points="48,236 66,214 84,226 102,206 120,222 138,246 156,252 174,232 192,214 210,206 228,218 246,200 264,210" fill="none" stroke="#0b0b0b" stroke-width="2"/>
+  <text x="48" y="186" font-size="11.5" fill="#8a8984">e.g. JFK–LAX, ~260k / month</text>
+
+  <rect x="352" y="56" width="256" height="214" rx="10" fill="#ffffff" stroke="#e6e5e1"/>
+  <text x="370" y="86" font-size="15" font-weight="600" fill="#0b0b0b">Shock-aware LightGBM</text>
+  <text x="370" y="112" font-size="12.5" fill="#52514e">1 Features: seasonality, recent</text>
+  <text x="384" y="129" font-size="12.5" fill="#52514e">trend, year-on-year growth</text>
+  <text x="370" y="155" font-size="12.5" fill="#52514e">2 Drift monitor watches errors</text>
+  <text x="384" y="172" font-size="12.5" fill="#52514e">and raises a shock alarm</text>
+  <text x="370" y="198" font-size="12.5" fill="#52514e">3 After a shock, its data gets</text>
+  <text x="384" y="215" font-size="12.5" fill="#52514e">little weight in retraining</text>
+  <text x="370" y="244" font-size="11.5" fill="#8a8984">retrained every month, 4 CPU cores</text>
+
+  <rect x="674" y="56" width="256" height="214" rx="10" fill="#ffffff" stroke="#e6e5e1"/>
+  <text x="692" y="86" font-size="15" font-weight="600" fill="#0b0b0b">Explained forecast</text>
+  <text x="692" y="110" font-size="12.5" fill="#52514e">Next 3 months per route</text>
+  <text x="692" y="128" font-size="12.5" fill="#52514e">80% range</text>
+  <rect x="692" y="142" width="96" height="10" rx="2" fill="#eb6834"/>
+  <text x="796" y="151" font-size="11.5" fill="#52514e">Seasonality −8%</text>
+  <rect x="740" y="160" width="10" height="10" rx="2" fill="#2a78d6"/>
+  <text x="796" y="169" font-size="11.5" fill="#52514e">Trend +0.4%</text>
+  <rect x="692" y="190" width="120" height="20" rx="5" fill="#dcfce7"/>
+  <text x="700" y="204" font-size="11.5" fill="#15803d">✓ driver confirmed</text>
+  <rect x="818" y="190" width="100" height="20" rx="5" fill="#dcfce7"/>
+  <text x="826" y="204" font-size="11.5" fill="#15803d">✓ stable seeds</text>
+  <text x="692" y="244" font-size="11.5" fill="#8a8984">via API + dashboard</text>
+
+  <line x1="292" y1="163" x2="344" y2="163" stroke="#8a8984" stroke-width="2" marker-end="url(#arr)"/>
+  <line x1="614" y1="163" x2="666" y2="163" stroke="#8a8984" stroke-width="2" marker-end="url(#arr)"/>
+</svg>
